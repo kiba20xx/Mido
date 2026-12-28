@@ -75,7 +75,7 @@ The IV games include [the framework](adapters/framework.rs) in [Dagda's mods mod
 
 | Feature and Mido entry point | Dagda | Masakado | Demonica | Boundary |
 |---|---|---|---|---|
-| [Sessions, backups and restore](src/saves.rs) | Used | Used | Used | `Session`, `backup`, `check`, `Prepared`, `publish` protect the tree. Slot parsing, previews and campaign routing stay local. |
+| [Sessions, backups and restore](src/saves.rs) | Used | Used | Used | `Session`, `backup`, `check`, `Prepared`, `publish` protect the tree. `backup` keeps the 50 newest. Slot parsing, previews and campaign routing stay local. |
 | [File transactions](src/mods/transaction.rs) and [staging leases](src/mods/transaction/staging.rs) | Used | Used | Used | Use `Batch` to publish, promote and recover under the session lock. A worker may outlive its menu. |
 | [Loose mods](vendor/zakuro-core/src/mods.rs) and [layered RomFS](vendor/zakuro-fs/src/layered.rs) | Used | Used | Used | The title loader consumes the selected roots and donors. Honor the active profile, disabled content and safe mode. |
 | [Manifest, dependencies, conflicts and file claims](src/mods/mod.rs) | Used | Used | Used | `Profile`, `Manifest`, `safe_path`, `claim`. Check title capabilities before exposing a field. |

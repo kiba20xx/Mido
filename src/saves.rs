@@ -136,6 +136,24 @@ pub fn list(data: &Path) -> Result<Vec<String>> {
     all.sort_unstable();
     Ok(all)
 }
+/// Backups kept per save folder. Older ones are removed when a new one is made.
+const KEEP: usize = 50;
+
+/// Remove the oldest backups beyond `KEEP`, never `newest`. A failure here
+/// leaves extra backups behind and must not fail the backup just made.
+fn prune(data: &Path, newest: &str) -> Result<()> {
+    let root = data.join("backups");
+    let mut old = list(data)?;
+    old.retain(|name| name != newest);
+    let excess = old.len().saturating_sub(KEEP - 1);
+    for name in old.into_iter().take(excess) {
+        // Move out of the list first, so an interrupted removal
+        // cannot leave a half-deleted backup on show.
+        let trash = tempfile::tempdir_in(&root)?;
+        fs::rename(root.join(&name), trash.path().join(&name))?;
+    }
+    Ok(())
+}
 pub fn backup(data: &Path) -> Result<Option<String>> {
     let user = data.join("user");
     if !user.try_exists()? {
@@ -159,6 +177,7 @@ pub fn backup(data: &Path) -> Result<Option<String>> {
     }
     let name = format!("{}-{digest}", now()?);
     fs::rename(copy, root.join(&name))?;
+    let _ = prune(data, &name);
     Ok(Some(name))
 }
 pub fn check(data: &Path, name: &str) -> Result<()> {
@@ -261,6 +280,24 @@ mod tests {
             .unwrap();
         assert_eq!(fs::read(user.join("slot"))?, b"next");
         assert_eq!(fs::read(recovered.path().join("slot"))?, b"first");
+        Ok(())
+    }
+
+    #[test]
+    fn only_the_oldest_backups_beyond_the_limit_are_removed() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::create_dir_all(root.join("user"))?;
+        let mut made = vec![];
+        for i in 0..KEEP + 2 {
+            fs::write(root.join("user/slot"), i.to_string())?;
+            made.push(backup(root)?.unwrap());
+        }
+        assert_eq!(list(root)?, made[2..]);
+        assert_eq!(fs::read_dir(root.join("backups"))?.count(), KEEP);
+        for name in &made[2..] {
+            check(root, name)?;
+        }
         Ok(())
     }
 
